@@ -1,0 +1,24 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+TestResults/
+
+# Node / Frontend (v1.0)
+node_modules/
+dist/
+.vite/
+
+# Environment & secrets
+.env
+*.local
+appsettings.Local.json
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
