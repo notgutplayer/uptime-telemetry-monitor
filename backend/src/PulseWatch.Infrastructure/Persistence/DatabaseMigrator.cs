@@ -7,6 +7,10 @@ namespace PulseWatch.Infrastructure.Persistence;
 
 public sealed class DatabaseMigrator(NpgsqlDataSource dataSource, ILogger<DatabaseMigrator> logger)
 {
+    static DatabaseMigrator()
+    {
+        DapperTypeHandlers.Register();
+    }
     public async Task MigrateAsync(CancellationToken ct = default)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
@@ -54,10 +58,9 @@ public sealed class DatabaseMigrator(NpgsqlDataSource dataSource, ILogger<Databa
 
     private static async Task EnsureUpcomingPartitionsAsync(NpgsqlConnection conn, CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var nextMonth = today.AddMonths(1);
-        await conn.ExecuteAsync(
-            "SELECT ensure_check_results_partition(@CurrentDate); SELECT ensure_check_results_partition(@NextMonthDate);",
-            new { CurrentDate = today.ToDateTime(TimeOnly.MinValue), NextMonthDate = nextMonth.ToDateTime(TimeOnly.MinValue) });
+        await conn.ExecuteAsync("""
+            SELECT ensure_check_results_partition(CURRENT_DATE);
+            SELECT ensure_check_results_partition((CURRENT_DATE + INTERVAL '1 month')::DATE);
+            """);
     }
 }

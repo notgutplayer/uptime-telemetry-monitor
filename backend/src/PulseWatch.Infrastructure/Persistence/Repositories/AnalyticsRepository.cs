@@ -102,8 +102,16 @@ public sealed class AnalyticsRepository(NpgsqlDataSource dataSource) : IAnalytic
             ORDER BY bucket_hour ASC
             """;
 
-        var rows = await conn.QueryAsync<HourlyStatBucketDto>(sql, new { MonitorId = monitorId, From = from, To = to });
-        return rows.AsList();
+        var rows = await conn.QueryAsync<HourlyRow>(sql, new { MonitorId = monitorId, From = from, To = to });
+        return rows.Select(r => new HourlyStatBucketDto(
+            r.BucketHour,
+            r.TotalChecks,
+            r.UpChecks,
+            r.UptimePercent,
+            r.AvgLatencyMs,
+            r.P50LatencyMs,
+            r.P95LatencyMs,
+            r.P99LatencyMs)).ToList();
     }
 
     public async Task<IReadOnlyList<StateTransitionDto>> GetStateTransitionsAsync(
@@ -144,10 +152,16 @@ public sealed class AnalyticsRepository(NpgsqlDataSource dataSource) : IAnalytic
             LIMIT @Limit
             """;
 
-        var rows = await conn.QueryAsync<StateTransitionDto>(
+        var rows = await conn.QueryAsync<TransitionRow>(
             sql,
             new { MonitorId = monitorId, From = from, To = to, Limit = limit });
-        return rows.AsList();
+        return rows.Select(r => new StateTransitionDto(
+            r.CheckedAt,
+            r.PreviousIsUp,
+            r.CurrentIsUp,
+            r.StatusCode,
+            r.LatencyMs,
+            r.ErrorMessage)).ToList();
     }
 
     public async Task RefreshHourlyStatsAsync(CancellationToken ct = default)
@@ -171,5 +185,27 @@ public sealed class AnalyticsRepository(NpgsqlDataSource dataSource) : IAnalytic
     {
         public bool IsUp { get; init; }
         public DateTimeOffset? SslExpiresAt { get; init; }
+    }
+
+    private sealed class HourlyRow
+    {
+        public DateTimeOffset BucketHour { get; init; }
+        public int TotalChecks { get; init; }
+        public int UpChecks { get; init; }
+        public double UptimePercent { get; init; }
+        public double AvgLatencyMs { get; init; }
+        public double P50LatencyMs { get; init; }
+        public double P95LatencyMs { get; init; }
+        public double P99LatencyMs { get; init; }
+    }
+
+    private sealed class TransitionRow
+    {
+        public DateTimeOffset CheckedAt { get; init; }
+        public bool PreviousIsUp { get; init; }
+        public bool CurrentIsUp { get; init; }
+        public short? StatusCode { get; init; }
+        public int LatencyMs { get; init; }
+        public string? ErrorMessage { get; init; }
     }
 }
