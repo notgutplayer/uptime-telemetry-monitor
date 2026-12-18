@@ -9,7 +9,8 @@ public sealed class CheckExecutionService(
     IEndpointProber prober,
     ICheckResultRepository checkResultRepository,
     IIncidentRepository incidentRepository,
-    ILogger<CheckExecutionService> logger)
+    ILogger<CheckExecutionService> logger,
+    IAlertDispatcher? alertDispatcher = null)
 {
     public async Task<CheckResult> ExecuteAsync(MonitorTarget monitor, CancellationToken ct = default)
     {
@@ -55,6 +56,15 @@ public sealed class CheckExecutionService(
                 logger.LogWarning(
                     "Opened incident {IncidentId} for monitor {MonitorName} ({MonitorId}): {Cause}",
                     transition.Incident.Id, monitor.Name, monitor.Id, transition.Incident.Cause);
+                if (alertDispatcher is not null)
+                {
+                    await alertDispatcher.DispatchAsync(new AlertNotification(
+                        AlertEventType.IncidentOpened,
+                        monitor.Name,
+                        monitor.Url,
+                        transition.Incident.Cause,
+                        checkedAt), ct);
+                }
                 break;
 
             case IncidentTransitionType.ResolveExisting when transition.Incident is not null:
@@ -62,6 +72,15 @@ public sealed class CheckExecutionService(
                 logger.LogInformation(
                     "Resolved incident {IncidentId} for monitor {MonitorName} ({MonitorId})",
                     transition.Incident.Id, monitor.Name, monitor.Id);
+                if (alertDispatcher is not null)
+                {
+                    await alertDispatcher.DispatchAsync(new AlertNotification(
+                        AlertEventType.IncidentResolved,
+                        monitor.Name,
+                        monitor.Url,
+                        $"Endpoint recovered with HTTP {outcome.StatusCode} ({outcome.LatencyMs}ms).",
+                        checkedAt), ct);
+                }
                 break;
         }
 

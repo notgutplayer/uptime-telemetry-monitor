@@ -32,5 +32,15 @@ services:
     ports:
       - "8080:8080"
 
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: pulsewatch-web
+    depends_on:
+      - api
+    ports:
+      - "3000:80"
+
 volumes:
   pulsewatch_pgdata:
