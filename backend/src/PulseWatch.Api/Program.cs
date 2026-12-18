@@ -11,7 +11,7 @@ builder.Services.AddSwaggerGen(options =>
     options.SwaggerDoc("v1", new()
     {
         Title = "PulseWatch API",
-        Version = "v0.1",
+        Version = "v0.2",
         Description = "Self-hosted Uptime & API Telemetry Monitor"
     });
 });
@@ -43,6 +43,7 @@ app.UseCors();
 app.MapHealthChecks("/health");
 app.MapMonitorEndpoints();
 app.MapIncidentEndpoints();
+app.MapAnalyticsEndpoints();
 
 app.Run();
 

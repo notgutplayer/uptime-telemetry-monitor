@@ -24,19 +24,22 @@ public static class DependencyInjection
         services.AddScoped<IMonitorRepository, MonitorRepository>();
         services.AddScoped<ICheckResultRepository, CheckResultRepository>();
         services.AddScoped<IIncidentRepository, IncidentRepository>();
+        services.AddScoped<IAnalyticsRepository, AnalyticsRepository>();
 
         services.AddScoped<MonitorService>();
         services.AddScoped<CheckExecutionService>();
+        services.AddScoped<AnalyticsService>();
 
         services.AddSingleton<SslCertificateInspector>();
         services.AddHttpClient(HttpEndpointProber.HttpClientName, client =>
         {
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("PulseWatch/0.1 (+https://github.com/pulsewatch)");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("PulseWatch/0.2 (+https://github.com/pulsewatch)");
         });
         services.AddScoped<IEndpointProber, HttpEndpointProber>();
 
         services.Configure<ProbeWorkerOptions>(configuration.GetSection(ProbeWorkerOptions.SectionName));
         services.AddHostedService<ProbeWorkerService>();
+        services.AddHostedService<StatsRefreshWorker>();
 
         return services;
     }
