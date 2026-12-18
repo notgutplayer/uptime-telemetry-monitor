@@ -6,6 +6,8 @@
 
 Designed as an engineering portfolio project focusing on **Databases & Systems Engineering (BDIS)**, it includes a reproducible **1.5M-row SQL performance benchmark** comparing unpartitioned heaps against declarative range partitioning, covering B-Tree Index-Only Scans, compact BRIN indexes, and concurrently refreshed Materialized Views.
 
+![PulseWatch Dark-Mode Dashboard](docs/dashboard.png)
+
 ---
 
 ## Architecture
