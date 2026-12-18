@@ -49,22 +49,22 @@ docker compose up -d postgres
 
 The raw `EXPLAIN (ANALYZE, BUFFERS)` output is saved to `benchmarks/results/latest-report.txt`.
 
-## 5. Results Summary Template
+## 5. Measured Results (1.5M Rows, PostgreSQL 16 in Docker)
 
-After running `run-benchmark.ps1` / `run-benchmark.sh` on your machine, record the observed `Execution Time` and `shared hit/read` buffers from `benchmarks/results/latest-report.txt`:
+Recorded from `benchmarks/results/latest-report.txt` via `EXPLAIN (ANALYZE, BUFFERS)`:
 
-| Benchmark Query | Baseline (Flat Table) | Optimized (Partition + Index) | Materialized View | Speedup |
+| Benchmark Query | Baseline (Flat Table) | Optimized (Partition + Index) | Materialized View | Speedup / Buffer Reduction |
 | --- | --- | --- | --- | --- |
-| **1. 30-day p50/p95/p99 + SLA (1 monitor)** | _run script_ (`Seq Scan`) | _run script_ (`Index-Only Scan`) | _run script_ (`Index Scan`) | _e.g. 15x–100x_ |
-| **2. 7-day global outages (all monitors)** | _run script_ (`Seq Scan`) | _run script_ (`Partition Pruning + BRIN`) | N/A | _e.g. 10x–40x_ |
-| **3. 30-day `LAG()` state transitions** | _run script_ (`Seq Scan + Sort`) | _run script_ (`Index-Only Scan`) | N/A | _e.g. 10x–30x_ |
+| **1. 30-day p50/p95/p99 + SLA (1 monitor)** | `43.90 ms` (`Parallel Seq Scan`, **14,027** buffers) | `4.04 ms` (`Subplans Removed: 12`, `Index-Only Scan`, `Heap Fetches: 0`, **82** buffers) | `0.41 ms` (`Index Scan`, **15** buffers) | **10.9x** (Index-Only) / **107.9x** (MatView)<br>**171x–935x** fewer buffers |
+| **2. 7-day global outages (all monitors)** | `46.17 ms` (`Parallel Seq Scan`, **14,131** buffers) | `13.79 ms` (`Subplans Removed: 13`, `Bitmap Index Scan` on **BRIN**, **303** buffers) | N/A | **3.3x** faster<br>**46.6x** fewer buffers |
+| **3. 30-day `LAG()` state transitions** | `60.64 ms` (`Parallel Seq Scan + Sort`, **14,133** buffers) | `7.64 ms` (`Subplans Removed: 12`, `Merge Append` + `Index-Only Scan Backward`, `Heap Fetches: 0`, **84** buffers) | N/A | **7.9x** faster (eliminated input sort)<br>**168x** fewer buffers |
 
-### Index Storage Footprint
+### Index Storage Footprint (`pg_size_pretty`)
 
-| Object | Size (`pg_size_pretty`) |
-| --- | --- |
-| Flat Table (Heap + PK) | _run script_ |
-| Partitioned Table (All Partitions Heap) | _run script_ |
-| Covering B-Tree Index (All Partitions) | _run script_ |
-| BRIN Index on `checked_at` (All Partitions) | _run script_ |
-| Materialized View (`monitor_hourly_stats`) | _run script_ |
+| Object | Size | Engineering Takeaway |
+| --- | --- | --- |
+| Flat Table (Heap + PK) | **142 MB** | Baseline unpartitioned table |
+| Partitioned Table (All Partitions Heap) | **110 MB** | Raw heap across 14 partitions |
+| Covering B-Tree Index (All Partitions) | **71 MB** | Enables `Heap Fetches: 0` Index-Only Scans & sort-free window functions |
+| BRIN Index on `checked_at` (All Partitions) | **360 kB** | **~200x smaller than B-Tree** while cutting 7-day global scan I/O by **46.6x** |
+| Materialized View (`monitor_hourly_stats`) | **11 MB** | Delivers **0.41 ms** 30-day rollups (**108x** speedup) |

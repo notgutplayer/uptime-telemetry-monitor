@@ -67,14 +67,22 @@ docker compose up --build
 
 ## 1.5M-Row SQL Performance Benchmark
 
-Reproduce the `EXPLAIN (ANALYZE, BUFFERS)` comparison (Flat Table vs Partition Pruning + Covering B-Tree vs BRIN vs Materialized View) in one command:
+Measured on PostgreSQL 16 (1,500,000 telemetry rows across 12 months & 10 monitors) with `EXPLAIN (ANALYZE, BUFFERS)`:
+
+| Query | Baseline (Flat Heap) | Partitioned + Indexes | Materialized View | Improvement |
+| --- | --- | --- | --- | --- |
+| **30-day p50/p95/p99 + SLA** | `43.90 ms` (14,027 buffers) | `4.04 ms` (`Index-Only Scan`, 82 buffers) | `0.41 ms` (15 buffers) | **10.9x–107.9x** faster, **171x–935x** less I/O |
+| **7-day global outages** | `46.17 ms` (14,131 buffers) | `13.79 ms` (**360 kB BRIN**, 303 buffers) | — | **3.3x** faster, **46.6x** less I/O |
+| **30-day `LAG()` transitions** | `60.64 ms` (14,133 buffers) | `7.64 ms` (`Index-Only Scan`, 84 buffers) | — | **7.9x** faster, **168x** less I/O |
+
+Reproduce in one command:
 
 ```powershell
 docker compose up -d postgres
 .\benchmarks\run-benchmark.ps1
 ```
 
-See [`docs/benchmarks.md`](docs/benchmarks.md) for the full methodology, index trade-off analysis, and results template.
+See [`docs/benchmarks.md`](docs/benchmarks.md) for the full methodology, storage footprint (`71 MB` Covering B-Tree vs `360 kB` BRIN), and `EXPLAIN (ANALYZE, BUFFERS)` breakdown.
 
 ---
 
